@@ -7,6 +7,7 @@ public class QuadData {
     public List<Quad> quads;
 
     public static class Quad {
+        public String part;
         public float[][] p;
         public float[][] uv;
         public float[] n;
