@@ -34,6 +34,30 @@ public class DeepfishClient implements ClientModInitializer {
     private static Vec3d lastPos = null;
     private static float walkPhase = 0f;
     private static float walkAmount = 0f;
+    private static float lookYaw = 0f;
+    private static boolean lookInit = false;
+
+    private static float wrapDeg(float a) {
+        a %= 360f;
+        if (a > 180f) a -= 360f;
+        if (a < -180f) a += 360f;
+        return a;
+    }
+
+    private static boolean hostileNear(MinecraftClient mc, Vec3d pos, double range) {
+        String[] names = {"zombie", "skeleton", "spider", "creeper", "enderman", "witch",
+                "pillager", "vindicator", "ravager", "slime", "phantom", "drowned", "husk",
+                "stray", "blaze", "ghast", "magma_cube", "zoglin", "hoglin", "piglin_brute"};
+        for (var e : mc.world.getEntities()) {
+            if (e == null) continue;
+            String key = e.getType().getTranslationKey().toLowerCase();
+            boolean hit = false;
+            for (String n : names) if (key.endsWith(n)) { hit = true; break; }
+            if (!hit) continue;
+            if (e.getPos().squaredDistanceTo(pos) <= range * range) return true;
+        }
+        return false;
+    }
 
     @Override
     public void onInitializeClient() {
@@ -77,6 +101,30 @@ public class DeepfishClient implements ClientModInitializer {
             walkPhase += horiz * 140f;
             float swing = (float) Math.sin(walkPhase) * 40f * walkAmount;
             float bob = (float) Math.abs(Math.sin(walkPhase)) * 1.2f * walkAmount;
+
+            // idle look-at: if the local player is within 5 blocks and we are safe,
+            // turn the model's body to face the player.
+            boolean safe = !hostileNear(mc, pos, 8.0);
+            if (safe) {
+                for (var eff : p.getStatusEffects()) {
+                    if (!eff.getEffectType().isBeneficial()) { safe = false; break; }
+                }
+            }
+            if (safe && walkAmount < 0.05f && mc.player != null && mc.player != p) {
+                double dx = mc.player.getX() - pos.x;
+                double dz = mc.player.getZ() - pos.z;
+                if (dx * dx + dz * dz <= 25.0) {
+                    float want = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0);
+                    float cur = lookInit ? lookYaw : yaw;
+                    lookYaw = cur + wrapDeg(want - cur) * 0.25f;
+                    lookInit = true;
+                    yaw = lookYaw;
+                } else {
+                    lookInit = false;
+                }
+            } else {
+                lookInit = false;
+            }
             MatrixStack ms = ctx.matrixStack();
             Vec3d cam = ctx.camera().getPos();
             ms.push();
@@ -134,21 +182,7 @@ public class DeepfishClient implements ClientModInitializer {
     }
 
     private static Matrix4f partMatrix(String part, float swing, float bob) {
-        Matrix4f m = new Matrix4f();
-        String p = part == null ? "body" : part;
-        switch (p) {
-            case "left_leg":
-                m.translate(1.8f, 3.4f, 0f).rotateX((float) Math.toRadians(swing)).translate(-1.8f, -3.4f, 0f);
-                break;
-            case "right_leg":
-                m.translate(-1.8f, 3.4f, 0f).rotateX((float) Math.toRadians(-swing)).translate(1.8f, -3.4f, 0f);
-                break;
-            case "head":
-            case "tail":
-            default:
-                // upper body stays rigid while walking; only the legs swing
-                break;
-        }
-        return m;
+        // keep the whole model rigid so upper and lower body never separate
+        return new Matrix4f();
     }
 }
