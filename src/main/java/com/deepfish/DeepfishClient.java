@@ -75,8 +75,8 @@ public class DeepfishClient implements ClientModInitializer {
             walkAmount += (target - walkAmount) * 0.35f;
             if (walkAmount < 0.02f) walkAmount = 0f;
             walkPhase += horiz * 140f;
-            float swing = (float) Math.sin(walkPhase) * 40f * walkAmount;
-            float bob = (float) Math.abs(Math.sin(walkPhase)) * 1.2f * walkAmount;
+            float swing = (float) Math.sin(walkPhase) * 16f * walkAmount;
+            float bob = (float) Math.abs(Math.sin(walkPhase)) * 0.9f * walkAmount;
             MatrixStack ms = ctx.matrixStack();
             Vec3d cam = ctx.camera().getPos();
             ms.push();
@@ -138,10 +138,10 @@ public class DeepfishClient implements ClientModInitializer {
         String p = part == null ? "body" : part;
         switch (p) {
             case "left_leg":
-                m.translate(1.8f, 3.4f, 0f).rotateX((float) Math.toRadians(swing)).translate(-1.8f, -3.4f, 0f);
+                m.translate(1.4f, 6.5f, 0f).rotateX((float) Math.toRadians(swing)).translate(-1.4f, -6.5f, 0f);
                 break;
             case "right_leg":
-                m.translate(-1.8f, 3.4f, 0f).rotateX((float) Math.toRadians(-swing)).translate(1.8f, -3.4f, 0f);
+                m.translate(-1.4f, 6.5f, 0f).rotateX((float) Math.toRadians(-swing)).translate(1.4f, -6.5f, 0f);
                 break;
             case "head":
                 m.translate(0f, bob, 0f)
