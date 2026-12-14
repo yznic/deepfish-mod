@@ -31,6 +31,9 @@ public class DeepfishClient implements ClientModInitializer {
     public static final Identifier QUADS = new Identifier("deepfish", "quads.json");
     private static QuadData data;
     private static boolean triedLoad = false;
+    private static Vec3d lastPos = null;
+    private static float walkPhase = 0f;
+    private static float walkAmount = 0f;
 
     @Override
     public void onInitializeClient() {
@@ -61,6 +64,19 @@ public class DeepfishClient implements ClientModInitializer {
             if (!p.getName().getString().equals("deepdeep")) continue;
             Vec3d pos = p.getLerpedPos(ctx.tickDelta());
             float yaw = p.prevBodyYaw + (p.bodyYaw - p.prevBodyYaw) * ctx.tickDelta();
+            float horiz = 0f;
+            if (lastPos != null) {
+                double dx = pos.x - lastPos.x;
+                double dz = pos.z - lastPos.z;
+                horiz = (float) Math.sqrt(dx * dx + dz * dz);
+            }
+            lastPos = pos;
+            float target = Math.min(1f, horiz * 40f);
+            walkAmount += (target - walkAmount) * 0.35f;
+            if (walkAmount < 0.02f) walkAmount = 0f;
+            walkPhase += horiz * 140f;
+            float swing = (float) Math.sin(walkPhase) * 40f * walkAmount;
+            float bob = (float) Math.abs(Math.sin(walkPhase)) * 1.2f * walkAmount;
             MatrixStack ms = ctx.matrixStack();
             Vec3d cam = ctx.camera().getPos();
             ms.push();
@@ -73,10 +89,13 @@ public class DeepfishClient implements ClientModInitializer {
             VertexConsumerProvider consumers = ctx.consumers();
             VertexConsumer vc = consumers.getBuffer(RenderLayer.getEntityCutoutNoCull(TEX));
             for (QuadData.Quad q : data.quads) {
-                Vector3f n = new Vector3f(q.n[0], q.n[1], q.n[2]).mul(nm).normalize();
+                Matrix4f partM = partMatrix(q.part, swing, bob);
+                Matrix4f qm = new Matrix4f(mat).mul(partM);
+                Matrix3f qnm = new Matrix3f(qm);
+                Vector3f n = new Vector3f(q.n[0], q.n[1], q.n[2]).mul(qnm).normalize();
                 for (int i = 0; i < 4; i++) {
                     Vector3f vp = new Vector3f(q.p[i][0], q.p[i][1], q.p[i][2]);
-                    mat.transformPosition(vp);
+                    qm.transformPosition(vp);
                     vc.vertex(vp.x(), vp.y(), vp.z(), 1f, 1f, 1f, 1f,
                             q.uv[i][0], q.uv[i][1], OverlayTexture.DEFAULT_UV, 0xF000F0,
                             n.x(), n.y(), n.z());
@@ -112,5 +131,34 @@ public class DeepfishClient implements ClientModInitializer {
                 imm.draw();
             }
         }
+    }
+
+    private static Matrix4f partMatrix(String part, float swing, float bob) {
+        Matrix4f m = new Matrix4f();
+        String p = part == null ? "body" : part;
+        switch (p) {
+            case "left_leg":
+                m.translate(1.8f, 3.4f, 0f).rotateX((float) Math.toRadians(swing)).translate(-1.8f, -3.4f, 0f);
+                break;
+            case "right_leg":
+                m.translate(-1.8f, 3.4f, 0f).rotateX((float) Math.toRadians(-swing)).translate(1.8f, -3.4f, 0f);
+                break;
+            case "head":
+                m.translate(0f, bob, 0f)
+                        .translate(0f, 24f, 0f)
+                        .rotateX((float) Math.toRadians((float) Math.sin(walkPhase) * 2.5f * walkAmount))
+                        .rotateZ((float) Math.toRadians((float) Math.cos(walkPhase) * 2f * walkAmount))
+                        .translate(0f, -24f, 0f);
+                break;
+            case "tail":
+                m.translate(0f, bob, 0f)
+                        .translate(0f, 18.1f, 3.0f)
+                        .rotateZ((float) Math.toRadians((float) Math.sin(walkPhase) * 8f * walkAmount))
+                        .translate(0f, -18.1f, -3.0f);
+                break;
+            default:
+                m.translate(0f, bob * 0.6f, 0f);
+        }
+        return m;
     }
 }
