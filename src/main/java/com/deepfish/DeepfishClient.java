@@ -144,20 +144,10 @@ public class DeepfishClient implements ClientModInitializer {
                 m.translate(-1.8f, 3.4f, 0f).rotateX((float) Math.toRadians(-swing)).translate(1.8f, -3.4f, 0f);
                 break;
             case "head":
-                m.translate(0f, bob, 0f)
-                        .translate(0f, 24f, 0f)
-                        .rotateX((float) Math.toRadians((float) Math.sin(walkPhase) * 2.5f * walkAmount))
-                        .rotateZ((float) Math.toRadians((float) Math.cos(walkPhase) * 2f * walkAmount))
-                        .translate(0f, -24f, 0f);
-                break;
             case "tail":
-                m.translate(0f, bob, 0f)
-                        .translate(0f, 18.1f, 3.0f)
-                        .rotateZ((float) Math.toRadians((float) Math.sin(walkPhase) * 8f * walkAmount))
-                        .translate(0f, -18.1f, -3.0f);
-                break;
             default:
-                m.translate(0f, bob * 0.6f, 0f);
+                // upper body stays rigid while walking; only the legs swing
+                break;
         }
         return m;
     }
